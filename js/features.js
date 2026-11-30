@@ -2538,6 +2538,7 @@ window.applyPendingPoptavka = function() {
     }
 
     window.PENDING_POPTAVKA = null;
+    try { localStorage.removeItem("remexo_pending_poptavka"); } catch(e){}
 
     window.goTab("new", "Nová poptávka");
 

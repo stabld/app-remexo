@@ -2,11 +2,28 @@
 (function() {
     const params = new URLSearchParams(window.location.search);
     const p = params.get('poptavka');
+    const KLIC = 'remexo_pending_poptavka';
+    const PLATNOST_MS = 2 * 60 * 60 * 1000; // 2 hodiny
     if (p) {
         try {
             const json = decodeURIComponent(escape(atob(decodeURIComponent(p))));
             window.PENDING_POPTAVKA = JSON.parse(json);
+            // Přihlášení přes Google i potvrzovací e-mail stránku přesměrují bez parametru,
+            // proto poptávku uložíme, aby o ni zákazník nepřišel.
+            try { localStorage.setItem(KLIC, JSON.stringify({ t: Date.now(), data: window.PENDING_POPTAVKA })); } catch(e){}
         } catch(e) { console.warn('Nepodařilo se načíst data poptávky z landing page:', e); }
+    } else {
+        try {
+            const raw = localStorage.getItem(KLIC);
+            if (raw) {
+                const ulozeno = JSON.parse(raw);
+                if (ulozeno && ulozeno.data && (Date.now() - ulozeno.t) < PLATNOST_MS) {
+                    window.PENDING_POPTAVKA = ulozeno.data;
+                } else {
+                    localStorage.removeItem(KLIC);
+                }
+            }
+        } catch(e) {}
     }
 })();
 
