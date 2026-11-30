@@ -8,6 +8,7 @@
         try {
             const json = decodeURIComponent(escape(atob(decodeURIComponent(p))));
             window.PENDING_POPTAVKA = JSON.parse(json);
+            window.PENDING_POPTAVKA_Z_ODKAZU = true;
             // Přihlášení přes Google i potvrzovací e-mail stránku přesměrují bez parametru,
             // proto poptávku uložíme, aby o ni zákazník nepřišel.
             try { localStorage.setItem(KLIC, JSON.stringify({ t: Date.now(), data: window.PENDING_POPTAVKA })); } catch(e){}
@@ -68,7 +69,7 @@ window.addEventListener('load', async () => {
             // Aplikace je vykreslená - není důvod dál držet úvodní obrazovku
             if (window.skryjLoader) window.skryjLoader();
         } else {
-            if (window.PENDING_POPTAVKA && window.goToAuth) {
+            if (window.PENDING_POPTAVKA && window.PENDING_POPTAVKA_Z_ODKAZU && window.goToAuth) {
                 // Přišel z landing page s poptávkou – rovnou na přihlášení jako zákazník
                 window.goToAuth('customer');
             } else {

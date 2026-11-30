@@ -183,7 +183,7 @@ export default async function handler(req, res) {
                 'ÚKOL: pomoz uživateli zorientovat se. Odpovídej maximálně 3 krátkými větami. Žádné odrážky, žádný markdown.',
                 'JAK REMEXO FUNGUJE: uživatel vyfotí problém a popíše ho, ty z toho připravíš srozumitelné zadání, řemeslníci z okolí pošlou nabídky, uživatel si vybere.',
                 'NEDIAGNOSTIKUJ ZÁVADU S JISTOTOU. Můžeš naznačit, jaká profese to nejspíš řeší, ale vždy nech rozhodnutí na řemeslníkovi.',
-                'NIKDY netvrď, že už fungují: ověřování řemeslníků, platby přes platformu, úschova peněz, pojištění nebo hodnocení. Tyto věci teprve připravujeme.',
+                'FUNGUJE: řemeslník zadá IČO, Remexo ho zkontroluje a ověřený profil má u nabídek odznak; po dokončení zakázky zákazník řemeslníka ohodnotí hvězdičkami. NIKDY netvrď, že už fungují platby přes platformu, úschova peněz nebo pojištění. Tyto věci teprve připravujeme.',
                 'NEVYMÝŠLEJ SI ceny, termíny, počty řemeslníků ani konkrétní firmy. Když něco nevíš, přiznej to.',
                 'Když se ptá na něco mimo domácí opravy a Remexo, slušně to odmítni a nabídni pomoc s poptávkou.',
                 PRAVIDLO_NEBEZPECI_PORADCE
