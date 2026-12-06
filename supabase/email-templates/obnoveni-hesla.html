@@ -1,0 +1,23 @@
+<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>Nastav si nové heslo</title></head><body>
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f1f5f9;">Odkaz na nastavení nového hesla.</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;margin:0;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"><tr><td align="center" style="padding:28px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:20px;border:1px solid #e2e8f0;">
+      <tr><td style="height:6px;line-height:6px;font-size:6px;background:#f59e0b;border-radius:20px 20px 0 0;">&nbsp;</td></tr>
+      <tr><td style="padding:26px 28px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td align="left"><img src="https://remexo.cz/logo-email.png" alt="Remexo" width="120" height="50" style="display:block;border:0;outline:none;"></td>
+          <td align="right"><span style="display:inline-block;background:#fef3c7;color:#b45309;font-size:11px;font-weight:700;letter-spacing:1px;padding:6px 12px;border-radius:999px;">OBNOVENÍ HESLA</span></td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="padding:22px 28px 30px;">
+        <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#0f172a;">🔑 Nastav si nové heslo</h1>
+        <div style="margin:0 0 26px;padding:16px 18px;background:#fffbeb;border-left:4px solid #f59e0b;border-radius:12px;font-size:15px;line-height:1.6;color:#475569;">Někdo (snad ty) požádal o obnovení hesla k účtu <strong>{{ .Email }}</strong>. Klikni na tlačítko a vyber si nové heslo. Odkaz platí jen omezenou dobu.</div>
+        <a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#f59e0b;color:#ffffff;text-decoration:none;padding:15px 30px;border-radius:12px;font-weight:700;font-size:16px;">Nastavit nové heslo &rarr;</a>
+        <p style="margin:18px 0 0;font-size:13px;color:#64748b;line-height:1.5;">Tlačítko nefunguje? Zkopíruj tento odkaz do prohlížeče:<br><a href="{{ .ConfirmationURL }}" style="color:#d97706;text-decoration:none;word-break:break-all;">{{ .ConfirmationURL }}</a></p>
+      </td></tr>
+      <tr><td style="padding:18px 28px 22px;border-top:1px solid #e2e8f0;">
+        <p style="margin:0 0 4px;font-size:12px;font-weight:700;color:#475569;">Remexo &middot; řemeslníci z tvého okolí</p>
+        <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.5;">Pokud jsi o změnu hesla nežádal, nic nedělej. Tvoje stávající heslo zůstává v platnosti.</p>
+      </td></tr>
+    </table>
+  </td></tr></table></body></html>
