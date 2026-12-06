@@ -259,6 +259,15 @@ export default async function handler(req, res) {
         // Na Bořkovi visí zakládání poptávky - kdo dostane chybu, většinou se nevrátí.
         // Postup: hlavní model 2x s krátkou pauzou, pak záložní modely (každý 1x,
         // poslední 2x). Opakuje se jen u chyb, které přejdou samy (429, 5xx, 404 modelu).
+        // Lite modely nechtějí staré nastavení thinkingBudget (vrací 400 "invalid argument"),
+        // mají vlastní, defaultně minimální přemýšlení. Tak jim ho prostě nepošleme.
+        const payloadProModel = (model) => {
+            if (!/flash-lite/.test(model)) return payload;
+            const kopie = { ...payload, generationConfig: { ...payload.generationConfig } };
+            delete kopie.generationConfig.thinkingConfig;
+            return kopie;
+        };
+
         const zacatek = Date.now();
         const modely = [MODEL, ...ZALOZNI_MODELY];
         let response, data, pouzityModel = MODEL;
@@ -278,7 +287,7 @@ export default async function handler(req, res) {
                                 'Content-Type': 'application/json',
                                 'x-goog-api-key': apiKey
                             },
-                            body: JSON.stringify(payload),
+                            body: JSON.stringify(payloadProModel(model)),
                             signal: AbortSignal.timeout(12000)
                         }
                     );
@@ -294,8 +303,8 @@ export default async function handler(req, res) {
 
                 const msg = String(data && data.error && data.error.message || '');
                 const prejdeSamo = response.status === 429 || response.status >= 500;
-                // Starší/jiný model nemusí znát nastavení "thinking" nebo neexistuje - zkusíme další
-                const jenTentoModel = response.status === 404 || (response.status === 400 && /thinking/i.test(msg));
+                // Jiný model může požadavek přijmout (nebo neexistuje) - zkusíme další
+                const jenTentoModel = response.status === 404 || response.status === 400;
 
                 console.error('borek-ai: ' + model + ' -> ' + response.status + ' (pokus ' + pokus + ')');
 
