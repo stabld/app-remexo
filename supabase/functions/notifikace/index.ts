@@ -44,9 +44,8 @@ function zkratit(text: unknown, delka: number): string {
   return t.length > delka ? t.slice(0, delka - 3).trimEnd() + "..." : t;
 }
 
-// Předmět posíláme bez diakritiky a bez jakéhokoliv jiného znaku mimo ASCII.
-// Knihovna totiž zakódovaný předmět zabalí podruhé (viz dřívější pokusy),
-// takže čistý ASCII je jediná spolehlivá cesta, dokud knihovnu nevyměníme.
+// Záložní varianta: předmět bez diakritiky a bez jakéhokoliv jiného znaku mimo ASCII.
+// Zapne se proměnnou PREDMET_ASCII=1, kdyby se s kódovaným předmětem něco pokazilo.
 function predmetASCII(text: unknown): string {
   return String(text ?? "")
     .normalize("NFD")
@@ -55,6 +54,29 @@ function predmetASCII(text: unknown): string {
     .replace(/[^\x20-\x7e]/g, "")           // cokoliv dalšího mimo ASCII pryč
     .replace(/\s{2,}/g, " ")
     .trim();
+}
+
+// Předmět s diakritikou. Knihovna denomailer by ho zabalila sama jako jedno
+// kódované slovo bez zalomení: delší předmět se jí rozlomil a hlavička byla
+// rozbitá. Proto ho zakódujeme my podle RFC 2047 (base64, slova do 75 znaků,
+// oddělená zalomením s mezerou) a knihovně ho předáme s mezerou na začátku.
+// Takový text nezačíná "=?" ani neobsahuje znak mimo ASCII, takže ho nechá být.
+// Řídicí znaky z uživatelských dat se odstraní dřív, než se cokoliv kóduje.
+function predmetHlavicka(text: unknown): string {
+  const t = String(text ?? "").replace(RADKY, " ").replace(/\s{2,}/g, " ").trim();
+  if (Deno.env.get("PREDMET_ASCII") === "1") return predmetASCII(t);
+  if (!/[^\x20-\x7e]/.test(t)) return t;        // čisté ASCII jde beze změny
+
+  const kodovac = new TextEncoder();
+  const kusy: string[] = [];
+  let kus = "", bajtu = 0;
+  for (const znak of Array.from(t)) {
+    const b = kodovac.encode(znak).length;
+    if (bajtu + b > 42) { kusy.push(kus); kus = ""; bajtu = 0; }   // 42 B = 56 znaků base64
+    kus += znak; bajtu += b;
+  }
+  if (kus) kusy.push(kus);
+  return " " + kusy.map((k) => `=?UTF-8?B?${base64Radky(k)}?=`).join("\r\n ");
 }
 
 // Text -> UTF-8 -> base64 po řádcích do 76 znaků, oddělených CRLF.
@@ -90,15 +112,35 @@ const PATICKA =
   "Tento e-mail ti přišel, protože máš účet na Remexo. " +
   "Odhlásit upozornění můžeš v aplikaci v sekci Můj profil.";
 
-function sablonaHtml(nadpis: string, textHtml: string, odkaz: string, tlacitko: string) {
-  return `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><title>${esc(nadpis)}</title></head><body style="margin:0;padding:24px;background:#f8fafc;font-family:-apple-system,Segoe UI,Roboto,sans-serif;">
-  <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:20px;padding:28px;border:1px solid #e2e8f0;">
-    <p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#f59e0b;letter-spacing:1px;">REMEXO</p>
-    <h1 style="margin:0 0 12px;font-size:21px;color:#0f172a;">${esc(nadpis)}</h1>
-    <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#475569;">${textHtml}</p>
-    <a href="${odkaz}" style="display:inline-block;background:#f59e0b;color:#fff;text-decoration:none;padding:13px 26px;border-radius:12px;font-weight:700;font-size:15px;">${esc(tlacitko)}</a>
-    <p style="margin:26px 0 0;font-size:12px;color:#94a3b8;line-height:1.5;">${esc(PATICKA)}</p>
-  </div></body></html>`;
+const LOGO_URL = "https://remexo.cz/logo-email.png";
+
+function sablonaHtml(
+  nadpis: string, textHtml: string, odkaz: string, tlacitko: string,
+  ikona: string, stitek: string, nahled: string,
+) {
+  return `<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(nadpis)}</title></head><body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:#f1f5f9;">${esc(nahled)}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;"><tr><td align="center" style="padding:28px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:20px;border:1px solid #e2e8f0;">
+      <tr><td style="height:6px;line-height:6px;font-size:6px;background:#f59e0b;border-radius:20px 20px 0 0;">&nbsp;</td></tr>
+      <tr><td style="padding:26px 28px 0;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+          <td align="left"><img src="${LOGO_URL}" alt="Remexo" width="120" height="50" style="display:block;border:0;outline:none;"></td>
+          <td align="right"><span style="display:inline-block;background:#fef3c7;color:#b45309;font-size:11px;font-weight:700;letter-spacing:1px;padding:6px 12px;border-radius:999px;">${esc(stitek)}</span></td>
+        </tr></table>
+      </td></tr>
+      <tr><td style="padding:22px 28px 30px;">
+        <h1 style="margin:0 0 16px;font-size:24px;line-height:1.25;color:#0f172a;">${ikona} ${esc(nadpis)}</h1>
+        <div style="margin:0 0 26px;padding:16px 18px;background:#fffbeb;border-left:4px solid #f59e0b;border-radius:12px;font-size:15px;line-height:1.6;color:#475569;">${textHtml}</div>
+        <a href="${odkaz}" style="display:inline-block;background:#f59e0b;color:#ffffff;text-decoration:none;padding:15px 30px;border-radius:12px;font-weight:700;font-size:16px;">${esc(tlacitko)} &rarr;</a>
+        <p style="margin:18px 0 0;font-size:13px;color:#64748b;line-height:1.5;">Nebo otevři <a href="${odkaz}" style="color:#d97706;text-decoration:none;">app.remexo.cz</a></p>
+      </td></tr>
+      <tr><td style="padding:18px 28px 22px;border-top:1px solid #e2e8f0;">
+        <p style="margin:0 0 4px;font-size:12px;font-weight:700;color:#475569;">Remexo &middot; řemeslníci z tvého okolí</p>
+        <p style="margin:0;font-size:12px;color:#94a3b8;line-height:1.5;">${esc(PATICKA)}</p>
+      </td></tr>
+    </table>
+  </td></tr></table></body></html>`;
 }
 
 function sablonaText(nadpis: string, textPlain: string, odkaz: string, tlacitko: string) {
@@ -163,17 +205,18 @@ Deno.serve(async (req) => {
   const h = (v: unknown) => esc(c(v));
 
   let predmet: string, nadpis: string, textHtml: string, textPlain: string, tlacitko: string;
+  let ikona = "🔔", stitek = "NOVÁ POPTÁVKA";
 
   if (udalost === "nova_poptavka") {
     const radek = [c(kategorie), c(mesto)].filter(Boolean).join(" · ");
-    predmet = `Nova poptavka: ${zkratit(nazev, 45)}`;
+    predmet = `Nová poptávka: ${zkratit(nazev, 45)}`;
     nadpis = "Nová poptávka ve tvém okolí";
     textHtml = `<strong>${h(nazev)}</strong>${radek ? `<br>${esc(radek)}` : ""}` +
       `<br><br>Kdo se ozve dřív, má větší šanci zakázku získat.`;
     textPlain = `${c(nazev)}\n${radek ? radek + "\n" : ""}\nKdo se ozve dřív, má větší šanci zakázku získat.`;
     tlacitko = "Zobrazit poptávku";
   } else if (udalost === "nova_nabidka") {
-    predmet = `Nova nabidka: ${zkratit(nazev, 45)}`;
+    predmet = `Nová nabídka: ${zkratit(nazev, 45)}`;
     nadpis = "Řemeslník ti poslal nabídku";
     const cenaTxt = c(cena) ? ` za ${c(cena)}` : "";
     textHtml = `Na tvoji poptávku <strong>${h(nazev)}</strong> dorazila nabídka${esc(cenaTxt)}.` +
@@ -181,21 +224,23 @@ Deno.serve(async (req) => {
     textPlain = `Na tvoji poptávku "${c(nazev)}" dorazila nabídka${cenaTxt}.\n\n` +
       `Podívej se na ni a rozhodni se, jestli ti sedí.`;
     tlacitko = "Zobrazit nabídku";
+    ikona = "💼"; stitek = "NOVÁ NABÍDKA";
   } else if (udalost === "neprectene_zpravy") {
     // kategorie nese počet nepřečtených zpráv (1 až 99)
     const pocet = Math.min(Math.max(Math.trunc(Number(kategorie)) || 1, 1), 99);
     const slovo = pocet === 1 ? "zprávu" : (pocet < 5 ? "zprávy" : "zpráv");
-    predmet = `Cekaji na tebe zpravy: ${zkratit(nazev, 40)}`;
+    predmet = `Čekají na tebe zprávy: ${zkratit(nazev, 40)}`;
     nadpis = pocet === 1 ? "Čeká na tebe zpráva" : `Čekají na tebe ${pocet} ${slovo}`;
     textHtml = `V konverzaci u zakázky <strong>${h(nazev)}</strong> máš nepřečtené zprávy.<br><br>` +
       `Druhá strana čeká na odpověď — čím dřív se ozveš, tím líp.`;
     textPlain = `V konverzaci u zakázky "${c(nazev)}" máš nepřečtené zprávy.\n\n` +
       `Druhá strana čeká na odpověď — čím dřív se ozveš, tím líp.`;
     tlacitko = "Přečíst zprávy";
+    ikona = "💬"; stitek = "NOVÉ ZPRÁVY";
   } else if (udalost === "zakazka_hotova") {
     // kategorie nese informaci, komu píšeme
     const zakaznikovi = kategorie === "zakaznik";
-    predmet = `Zakazka dokoncena: ${zkratit(nazev, 45)}`;
+    predmet = `Zakázka dokončena: ${zkratit(nazev, 45)}`;
     nadpis = zakaznikovi ? "Řemeslník označil práci za hotovou" : "Zákazník potvrdil dokončení";
     if (zakaznikovi) {
       textHtml = `U zakázky <strong>${h(nazev)}</strong> je hotovo.<br><br>` +
@@ -207,11 +252,13 @@ Deno.serve(async (req) => {
       textPlain = `Zákazník potvrdil dokončení zakázky "${c(nazev)}".\n\nDíky za odvedenou práci.`;
     }
     tlacitko = "Zobrazit zakázku";
+    ikona = "✅"; stitek = "ZAKÁZKA";
   } else {
     return odpoved(400, { chyba: "Neznámá událost." });
   }
 
-  const html = sablonaHtml(nadpis, textHtml, app, tlacitko);
+  const nahled = textPlain.split("\n").filter(Boolean).slice(0, 2).join(" · ");
+  const html = sablonaHtml(nadpis, textHtml, app, tlacitko, ikona, stitek, nahled);
   const plain = sablonaText(nadpis, textPlain, app, tlacitko);
 
   const client = new SMTPClient({
@@ -227,7 +274,7 @@ Deno.serve(async (req) => {
   });
 
   const from = odesilatel();
-  const subject = predmetASCII(predmet);
+  const subject = predmetHlavicka(predmet);
 
   let odeslano = 0;
   const chyby: string[] = [];
