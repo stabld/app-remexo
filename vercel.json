@@ -1,4 +1,7 @@
 {
+  "functions": {
+    "api/borek-ai.js": { "maxDuration": 30 }
+  },
   "headers": [
     {
       "source": "/(.*)",

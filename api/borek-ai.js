@@ -1,6 +1,13 @@
 // Aktuální model. Seznam dostupných modelů: https://generativelanguage.googleapis.com/v1beta/models?key=TVUJ_KLIC
 const MODEL = 'gemini-3.5-flash';
 
+// Když je hlavní model přetížený (503 "high demand"), zkusíme další.
+// Každý model má vlastní kapacitu, takže nával na jednom většinou netrápí ostatní.
+const ZALOZNI_MODELY = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash'];
+
+// Celkový rozpočet na volání AI, ať funkce nevisí donekonečna
+const MAX_CEKANI_MS = 22000;
+
 // --- OCHRANA ENDPOINTU ---
 // Bez těchto limitů může kdokoliv volat /api/borek-ai přímo (curl, skript)
 // a utrácet za Gemini na účet Remexa. Endpoint je veřejná adresa,
@@ -249,40 +256,63 @@ export default async function handler(req, res) {
         }
 
         // Gemini občas vrátí 503 (přetížení) nebo 429 (příliš mnoho požadavků).
-        // Bývá to otázka vteřin, tak to zkusíme znovu, než uživatele odmítneme.
         // Na Bořkovi visí zakládání poptávky - kdo dostane chybu, většinou se nevrátí.
-        const POKUSU = 3;
-        let response, data;
+        // Postup: hlavní model 2x s krátkou pauzou, pak záložní modely (každý 1x,
+        // poslední 2x). Opakuje se jen u chyb, které přejdou samy (429, 5xx, 404 modelu).
+        const zacatek = Date.now();
+        const modely = [MODEL, ...ZALOZNI_MODELY];
+        let response, data, pouzityModel = MODEL;
 
-        for (let pokus = 1; pokus <= POKUSU; pokus++) {
-            response = await fetch(
-                `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
-                {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'x-goog-api-key': apiKey
-                    },
-                    body: JSON.stringify(payload)
+        zkousejModely:
+        for (let m = 0; m < modely.length; m++) {
+            const model = modely[m];
+            const pokusu = (m === 0 || m === modely.length - 1) ? 2 : 1;
+
+            for (let pokus = 1; pokus <= pokusu; pokus++) {
+                try {
+                    response = await fetch(
+                        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+                        {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'x-goog-api-key': apiKey
+                            },
+                            body: JSON.stringify(payload),
+                            signal: AbortSignal.timeout(12000)
+                        }
+                    );
+                    data = await response.json();
+                } catch (e) {
+                    // Síťová chyba nebo timeout - bereme jako přetížení
+                    response = { ok: false, status: 503 };
+                    data = { error: { message: String(e && e.name || e) } };
                 }
-            );
 
-            data = await response.json();
-            if (response.ok) break;
+                pouzityModel = model;
+                if (response.ok) break zkousejModely;
 
-            const doCasuPrejde = response.status === 503 || response.status === 429 || response.status >= 500;
-            if (!doCasuPrejde || pokus === POKUSU) break;
+                const msg = String(data && data.error && data.error.message || '');
+                const prejdeSamo = response.status === 429 || response.status >= 500;
+                // Starší/jiný model nemusí znát nastavení "thinking" nebo neexistuje - zkusíme další
+                const jenTentoModel = response.status === 404 || (response.status === 400 && /thinking/i.test(msg));
 
-            // 1s, 2s, 4s - ať do přetíženého modelu nebušíme
-            await new Promise(r => setTimeout(r, 1000 * Math.pow(2, pokus - 1)));
+                console.error('borek-ai: ' + model + ' -> ' + response.status + ' (pokus ' + pokus + ')');
+
+                if (!prejdeSamo && !jenTentoModel) break zkousejModely;      // chyba požadavku, další model nepomůže
+                if (Date.now() - zacatek > MAX_CEKANI_MS) break zkousejModely;
+                if (jenTentoModel) break;                                     // rovnou další model
+                if (pokus < pokusu) await new Promise(r => setTimeout(r, 800));
+            }
         }
 
         if (!response.ok) {
-            const pretizeno = response.status === 503 || response.status === 429;
+            console.error('borek-ai: všechny modely selhaly, poslední ' + pouzityModel + ' ' + response.status + ': ' + String(data && data.error && data.error.message || '').slice(0,200));
+            const pretizeno = response.status === 503 || response.status === 429 || response.status >= 500;
             return res.status(pretizeno ? 503 : response.status).json({
                 error: pretizeno
                     ? 'Bořek je zrovna zavalený, model má nával. Zkus to prosím za minutu.'
-                    : (data.error?.message || 'Chyba od API'),
+                    : 'Bořkovi se něco nepovedlo. Zkus to prosím znovu.',
                 pretizeno: pretizeno
             });
         }
