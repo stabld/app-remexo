@@ -397,3 +397,13 @@ body { font-family: "Plus Jakarta Sans", sans-serif; }
     .cof-odeslat { padding: 0.9rem 1rem; font-size: 1rem; }
     .cof-input { font-size: 16px; }
 }
+
+/* Načítání Bořka: šestiúhelník Remexo se kreslí dokola a bublina pulzuje */
+@keyframes rn-kresleni { 0%{stroke-dashoffset:300} 55%{stroke-dashoffset:0} 100%{stroke-dashoffset:-300} }
+@keyframes rn-pulz { 0%,100%{transform:scale(1);opacity:1} 50%{transform:scale(1.14);opacity:.85} }
+.remexo-nacitani .rn-hex { stroke-dasharray:300; stroke-dashoffset:300; animation:rn-kresleni 1.9s ease-in-out infinite; }
+.remexo-nacitani .rn-bublina { transform-origin:50px 52px; animation:rn-pulz 1.9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .remexo-nacitani .rn-hex { animation:none; stroke-dashoffset:0; }
+  .remexo-nacitani .rn-bublina { animation:none; }
+}
