@@ -89,6 +89,28 @@ function base64Radky(text: string): string {
   return (btoa(bin).match(/.{1,76}/g) ?? []).join("\r\n");
 }
 
+// HTML část posíláme jako čisté ASCII (7bit): diakritika a emoji jako HTML entity.
+// Brevo totiž do HTML vkládá sledovací pixel a při předkódovaném base64 ho vložilo
+// doprostřed zakódovaného textu (v Gmailu pak svítilo zbloudilé "> nad kartou).
+// Řádky se zalamují před 900 znaky (limit SMTP je 998) a řádek nikdy nezačíná tečkou.
+function htmlASCII(html: string): string {
+  const ascii = Array.from(html.replace(/\r\n|\r/g, "\n")).map((z) => {
+    const kod = z.codePointAt(0)!;
+    return kod > 126 ? `&#${kod};` : z;
+  }).join("");
+  const radky: string[] = [];
+  for (let r of ascii.split("\n")) {
+    while (r.length > 900) {
+      let i = r.lastIndexOf(" ", 900);
+      if (i < 1) i = 900;
+      radky.push(r.slice(0, i));
+      r = r.slice(i).replace(/^ +/, " ");
+    }
+    radky.push(r);
+  }
+  return radky.map((r) => (r.startsWith(".") ? "&#46;" + r.slice(1) : r)).join("\r\n");
+}
+
 // V textové části budou jen CRLF zalomení.
 function naCRLF(text: string): string {
   return text.replace(/\r\n|\r|\n/g, "\r\n");
@@ -286,7 +308,7 @@ Deno.serve(async (req) => {
         from,
         to: email,
         subject,
-        // Tělo předkódované base64; textová část první, HTML druhá (ta se preferuje)
+        // Textová část base64, HTML jako čisté ASCII (viz htmlASCII); HTML je druhé, to se preferuje
         mimeContent: [
           {
             mimeType: 'text/plain; charset="utf-8"',
@@ -295,8 +317,8 @@ Deno.serve(async (req) => {
           },
           {
             mimeType: 'text/html; charset="utf-8"',
-            content: base64Radky(naCRLF(html)),
-            transferEncoding: "base64",
+            content: htmlASCII(html),
+            transferEncoding: "7bit",
           },
         ],
         headers: { "Auto-Submitted": "auto-generated" },
